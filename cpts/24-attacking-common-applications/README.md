@@ -24,6 +24,12 @@ Notes and answers for the Attacking Common Applications module.
 - [Section 17: Gitlab - Discovery & Enumeration](./17-gitlab-discovery-emuneration.md)
 - [Section 18: Attacking GitLab](./18-attacking-gitlab.md)
 - [Section 19: Attacking Tomcat CGI](./19-attacking-tomcat-cgi.md)
+- [Section 20: Attacking Common Gateway Interface (CGI) Applications - Shellshock](./20-attacking-common-gateway-interface-(cgi)-applications-shellshock.md)
+- [Section 21: Attacking Thick Client Applications](./21-attacking-thick-client-applications.md)
+
+- [Section 23: ColdFusion - Discovery & Enumeration](./23-coldfusion-discovery-emuneration.md)
+- [Section 24: Attacking ColdFusion](./24-attacking-coldfusion.md)
+- [Section 25: IIS Tilde Enumeration](./25-iis-tilde-emuneration.md)
 
 ---
 
