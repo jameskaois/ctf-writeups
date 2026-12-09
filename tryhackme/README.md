@@ -9,6 +9,7 @@ The focus is on documenting approaches, tools, and techniques that I used to sol
 
 - [Active Reconnaissance](./active-reconnaissance.md)
 - [Advent of Cyber 2024](./advent-of-cyber-2024.md)
+- [Advent of Cyber 2026](./advent-of-cyber-2026.md)
 - [Learning Cyber Security](./beginner-path-intro.md)
 - [Blue](./blue.md)
 - [Careers In Cyber](./careers-in-cyber.md)
