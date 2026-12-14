@@ -305,3 +305,72 @@ cat /var/lib/orthanc/archive/root_flag.txt
 -rw-r--r-- 1 root root ... root_flag.txt
 THM{d4shing_thr0ugh_th3_sh3ll}
 ```
+
+## SQ4: Hand-Me-Down
+I started by enumerating the Windows host and found the `TimberlineDHS` service running as `LocalSystem`, while the service DLL was protected from the normal user. The leftover notes mentioned crash dumps and a debug mode
+
+I copied `C:\ProgramData\Timberline Systems\Device Health\crashdumps\svchost.exe.4392.dmp` to my machine and searched it with `strings -el`. The dump contained `TDHA_LICENCE_KEY=THM{cr4sh_dump5_n3v3r_f0rg3t}`, which was the user flag
+
+Reverse engineering the tray showed a `/debug` option. The logs directory was writable, so I created `C:\ProgramData\Timberline Systems\Device Health\logs\TDHADEBUG.log`. This caused the SYSTEM service to relaunch the tray in debug mode with an inherited `PROCESS_ALL_ACCESS` handle to its own `svchost.exe` process
+
+I duplicated that handle and used it as the parent process for a new command shell. The shell ran as `NT AUTHORITY\SYSTEM`, allowing me to read the Administrator desktop and recover the root flag
+
+The flags were:
+
+```text
+User: THM{cr4sh_dump5_n3v3r_f0rg3t}
+Root: THM{4_d00r_k3pt_0p3n_f0r_y}
+```
+
+
+## SQ5: Silent Night
+It takes me 2 hours to download the content :((
+
+I started by analysing `memory.mem` with Volatility 3. The suspicious program was `DepotView.exe`, running from Clara's user-writable AppData directory. It had loaded a malicious `VERSION.dll` through DLL side-loading
+
+I used `windows.pslist`, `windows.cmdline` and `windows.dlllist` to identify the process and dump its DLL. Disassembling `VerQueryValueW` showed that the DLL read `DEPOT_SESSION=CC7F-4E2A-91D3` and XORed it with a hard-coded 23-byte table.This recovered the first part of the flag:
+
+```text
+THM{Th3_N1ght_H@s_G0n3_
+```
+
+Next, I inspected `capture.pcapng`. The unusual connection was from `10.0.0.15` to `192.168.1.141:443`, using the SNI `silent-night.thm`. The server used a weak 1024-bit RSA certificate with an RSA TLS cipher suite. I extracted the certificate, factored its modulus with Fermat factorisation, rebuilt the private key, and used it to decrypt the TLS stream
+
+The decrypted HTTP manifest specified RC4 and provided this ciphertext:
+
+```text
+dc1d91063867819b6ed4940a6eba2dede7b7a87c35058190
+```
+
+I used the recovered token as the RC4 key:
+
+```python
+def rc4(key, data):
+    s = list(range(256))
+    j = 0
+    for i in range(256):
+        j = (j + s[i] + key[i % len(key)]) & 0xff
+        s[i], s[j] = s[j], s[i]
+
+    i = j = 0
+    output = []
+    for value in data:
+        i = (i + 1) & 0xff
+        j = (j + s[i]) & 0xff
+        s[i], s[j] = s[j], s[i]
+        output.append(value ^ s[(s[i] + s[j]) & 0xff])
+    return bytes(output)
+
+key = b"THM{Th3_N1ght_H@s_G0n3_"
+ciphertext = bytes.fromhex(
+    "dc1d91063867819b6ed4940a6eba2dede7b7a87c35058190"
+)
+print(rc4(key, ciphertext).decode())
+```
+
+This produced `S1l3nt_Th1s_TiMe_Ar0unD}`, which completed the flag
+
+Flag:
+```text
+THM{Th3_N1ght_H@s_G0n3_S1l3nt_Th1s_TiMe_Ar0unD}
+```
