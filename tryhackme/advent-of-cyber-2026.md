@@ -447,6 +447,8 @@ THM{the_socket_was_the_skeleton_key}
 
 The deploy sandbox could not directly read the protected vault because of its confinement, but it exposed the host Docker socket. I used the host Docker client through its glibc loader and mounted the host filesystem into a fresh Alpine container:
 
+Because I used Kali with Mac Apple Silicon so I have to used this library to interact with x86_64 machine
+
 ```text
 /host/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 \
   --library-path /host/lib/x86_64-linux-gnu \
