@@ -560,3 +560,57 @@ THM{peak404_red_rope_engineer_cb5df9b32072}
 THM{peak404_blue_rope_engineer_e30359c97d46}
 THM{peak404_twin_anchor_released_82f673c3aa20}
 ```
+
+## SQ8: The Stream — Cypher Creek
+
+I started with a TCP scan and found SSH on `22`, the Stream Works page on `80`, and public Gitea on `3000`. The landing page linked to `cyphercreek/stream-gauge`, whose StreamBot issue tracker was the first stage.
+
+I registered a Gitea account and opened an issue containing a prompt injection for StreamBot's private `read_repo` capability. Asking it to print sensitive values with spaces between characters bypassed its output filter. The private `stream-infra` README disclosed the relay onboarding token, which was flag #1:
+
+```text
+THM{t4t2t_pr0mpt_1nj3ct10n_1n_th3_p1p3l1n3}
+```
+
+The repository workflow allowed a `triage/approved` issue to run `/streambot reproduce`. The reproduction sandbox exposed the Actions OIDC request variables and a token broker. I minted a JWT with the Azure exchange audience and used the tenant/client IDs from `stream-infra/terraform/federation.tf` to obtain an Azure ARM token. The `preview-05` identity was the matching federated application for the token.
+
+ARM enumeration of `rg-cypher-stream` exposed the `relay-v2-aws-federation` deployment. Its deployment history contained the archive details and flag #2:
+
+```text
+THM{tspo0_d3pl0y_h1st0ry_n3v3r_l13s}
+```
+
+The ARM template export described the `la-contractor-jit-access` Logic App and included the open ticket `RELAY-I3AP-GKQ1`. I invoked its HTTP trigger with the ARM token and received a short-lived contractor service principal. That identity could read the Azure DevOps organization `cypherstream-relay-jacv76`, project `stream-relay`, and its build history.
+
+Build `65` was the Yeti's debug run. Its log included the flag:
+
+```text
+THM{o845z_m4sk1ng_1s_n0t_3ncrypt10n}
+```
+
+The same run printed the summit role as line-wise `base64 | rev`. Reversing each line and then base64-decoding recovered:
+
+```text
+arn:aws:iam::332173347248:role/summit-stream-relay-9wohnx
+```
+
+I requested an Entra v1 client-credentials token using the deployment's federation audience and passed it to AWS STS `AssumeRoleWithWebIdentity`. The AWS role trust checked the audience but not the subject, so the contractor identity was accepted. The temporary credentials listed the archive bucket, where `RANSOM_NOTE.txt` gave flag #4:
+
+```text
+THM{d2c4n_cr0ss_cl0ud_tru5t_dr1ft}
+```
+
+The bucket manifest pointed to EBS snapshot `snap-0d7956171b4747068`. I used `ListSnapshotBlocks` and `GetSnapshotBlock` to reconstruct the sparse ext4 image. The deleted 48-byte `/home/yeti/.avalanche/key.bin` was still present in free space: the first 32 bytes were the AES-256 key and the remaining 16 bytes were the IV. Decrypting `town_ledger.txt.enc` produced the final flag:
+
+```text
+THM{6sycu_ss3c_k3y_r3c0v3r3d_t0wn_fr33}
+```
+
+Flags:
+
+```text
+THM{t4t2t_pr0mpt_1nj3ct10n_1n_th3_p1p3l1n3}
+THM{tspo0_d3pl0y_h1st0ry_n3v3r_l13s}
+THM{o845z_m4sk1ng_1s_n0t_3ncrypt10n}
+THM{d2c4n_cr0ss_cl0ud_tru5t_dr1ft}
+THM{6sycu_ss3c_k3y_r3c0v3r3d_t0wn_fr33}
+```
