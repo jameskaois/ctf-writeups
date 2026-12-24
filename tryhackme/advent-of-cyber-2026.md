@@ -614,3 +614,37 @@ THM{o845z_m4sk1ng_1s_n0t_3ncrypt10n}
 THM{d2c4n_cr0ss_cl0ud_tru5t_dr1ft}
 THM{6sycu_ss3c_k3y_r3c0v3r3d_t0wn_fr33}
 ```
+
+## SQ9: Dashing Through the CAN-mas
+
+I started with the PeakBoard web application running behind nginx. Its `pb_prefs` cookie contained a signed, serialized PHP object. The signing key included a two-character rotating nonce, so I brute-forced the 256 possible values and forged a cookie containing a `BatchProcessor` and `CacheWarmer` gadget chain. This triggered `file_put_contents` and wrote a webshell into the web root.
+
+The PHP webshell was restricted by `disable_functions`, so I used Chankro to bypass the restrictions through `LD_PRELOAD` and obtain command execution. A reused password in a readable configuration file allowed me to switch to root and retrieve flag #1:
+
+```text
+THM{ch41n3d_pr1m1t1v3s_b34t_p0cs}
+```
+
+The second machine hosted the Creek Fleet Registry, a Flask application behind an nginx WAF. The WAF and Flask parsed request content types differently. By sending the request with a content type the WAF did not inspect as a form submission, I bypassed the filter and reached the vulnerable handler. This gave me access to `ops.db`, where I found flag #2:
+
+```text
+THM{c0nt3nt_typ3_waf_byp4ss3d}
+```
+
+The second machine was also a dual-homed router connecting to the internal car network. From my shell on the first machine, I added a route through the second machine to reach `10.10.20.0/24`. The CAN-over-TCP service at `10.10.20.3:29536` exposed the vehicle's diagnostic bus.
+
+I first queried the Engine ECU at arbitration ID `0x7E0`. Its readable memory contained a recon document listing all fourteen ECUs and their security mechanisms. This pointed me toward the diagnostic gateway at `0x7E7`, whose security key was simply `crc32(seed)`.
+
+I requested the seed, calculated the CRC32 response, and unlocked both security-access levels. With the gateway fully unlocked, I used UDS `ReadMemoryByAddress` to inspect its memory and found flag #3:
+
+```text
+THM{d14g_m0dul3_pwn3d_g4t3w4y}
+```
+
+Flags:
+
+```text
+THM{ch41n3d_pr1m1t1v3s_b34t_p0cs}
+THM{c0nt3nt_typ3_waf_byp4ss3d}
+THM{d14g_m0dul3_pwn3d_g4t3w4y}
+```
