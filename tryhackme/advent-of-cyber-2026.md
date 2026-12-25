@@ -648,3 +648,66 @@ THM{ch41n3d_pr1m1t1v3s_b34t_p0cs}
 THM{c0nt3nt_typ3_waf_byp4ss3d}
 THM{d14g_m0dul3_pwn3d_g4t3w4y}
 ```
+
+## SQ10: The Scaling of Mt. Ransummit
+
+I started on **stream-web**, a Microsoft IIS server exposed to the internet. It was vulnerable to an IIS remote code execution bug (**CVE-2026-142748**, nicknamed "NemesIIS") that let me execute commands in the context of the IIS application pool. From there I pulled flag #1 out of the application's data folder:
+
+```text
+THM{th3_str34ms_publ1c_f4c3_7cb4a743}
+```
+
+The next machine, **stream-broker**, ran an internal API on port 8808 that let any caller peek into message queues (`/api/peek?queue=...`) with no authorization check. Peeking into `gw.provision` and related queues leaked credentials and an SSH private key for the `svc-databus` service account, along with flag #2:
+
+```text
+THM{m1dn1ght_d4ta_bus_br0ker_e5f80679}
+```
+
+Using that SSH key, I landed on **creek-gw** as `svc-databus` and looked at the box's scheduled jobs. A systemd timer ran a script out of `/opt/databus/bin/` that was writable by a group `svc-databus` belonged to, so I could swap in my own payload and have the timer execute it with elevated rights, yielding root and flag #3:
+
+```text
+THM{d4ta_bus_t1m3r_r00t_246601b9}
+```
+
+From there I moved into Active Directory proper on **creek-fs**. Kerberoasting (`GetUserSPNs.py` against `creek.local`, cracked with Hashcat) got me a service account whose rights let me abuse Resource-Based Constrained Delegation: I used `rbcd.py` to configure delegation onto a computer account I controlled, then `getST.py` to perform S4U2Self/S4U2Proxy and mint a ticket for Administrator access over CIFS, recovering flag #4:
+
+```text
+THM{rbcd_s4u_creek_fs_e9c100ed}
+```
+
+On **DC-CREEK**, the compromised machine account turned out to be a member of **Backup Operators**. That let me pull the SAM, SECURITY and SYSTEM registry hives and feed them to Impacket's `secretsdump.py`, which in turn let me perform a DCSync and extract the `krbtgt` hash — flag #5:
+
+```text
+THM{ch1ld_ntds_dump_cr33k_dc_6f7b43e4}
+```
+
+With `krbtgt` in hand, I forged a Golden Ticket using `ticketer.py` and rode the parent/child domain trust between `creek.local` and the forest root by embedding the right Extra SID, escalating into **DC-CYPHER** and the wider forest. That gave me flag #6:
+
+```text
+THM{3xtras1ds_1ntr4_f0r3st_eebcfb59}
+```
+
+Reaching **SUMMIT-DC** meant dealing with AD CS. Using Certipy, I enumerated the Certificate Authority and its templates, found a template that would issue a certificate for the `SUMMIT-DC$` machine account, requested it, and used it to authenticate via Kerberos PKINIT. That certificate-based logon gave me enough rights to DCSync the parent domain and recover flag #7:
+
+```text
+THM{adcffs_r0gue_c4_summ1t_ecfa01a7}
+```
+
+The final stage, the **Summit Wallet**, wasn't a privilege escalation at all — it was a cryptography puzzle. The vault's key was split across three machines (#41, #42, #43) using Shamir Secret Sharing with a threshold of 3. I collected all three shares and reconstructed the original secret via polynomial interpolation over GF(256), then used the recovered key to unlock the wallet and claim the final flag:
+
+```text
+THM{the_summit_is_yours_3c78b591}
+```
+
+Flags:
+
+```text
+THM{th3_str34ms_publ1c_f4c3_7cb4a743}
+THM{m1dn1ght_d4ta_bus_br0ker_e5f80679}
+THM{d4ta_bus_t1m3r_r00t_246601b9}
+THM{rbcd_s4u_creek_fs_e9c100ed}
+THM{ch1ld_ntds_dump_cr33k_dc_6f7b43e4}
+THM{3xtras1ds_1ntr4_f0r3st_eebcfb59}
+THM{adcffs_r0gue_c4_summ1t_ecfa01a7}
+THM{the_summit_is_yours_3c78b591}
+```
